@@ -79,7 +79,7 @@ export interface DriftLabel {
    * v0: human annotation only.
    * Automated labeling deferred until scoring is validated against human labels.
    */
-  annotated_by: 'human'
+  annotated_by: 'human' | 'unreviewed'
 
   /**
    * Groundtruth quality. Weak fixtures have ambiguous/missing goals

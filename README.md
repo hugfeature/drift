@@ -134,6 +134,26 @@ A `SKIP` line with a score means Drift replayed the trace and excluded it from a
 
 A human `goal_created` event carrying a distinct, usable prompt starts a new scope for cognitive checks. This treats the prompt as a replacement goal. A clarification that inherits earlier constraints can still require manual review. The execution layer keeps its existing final-window behavior.
 
+### Independent blind review
+
+Use Node 24 after `npm ci`. This optional pilot downloads only the [ten pinned histories](docs/atif-holdout.sha256), checks each SHA-256 digest and freezes predictions before review. These are different tasks from the ten development examples above. The pilot has 572 calls and no human labels yet.
+
+```bash
+run=eval/heldout/pilot-01
+npm run blind -- sample --download "$run"
+```
+
+Keep `private.json` with the coordinator. Give one authorized reviewer `A.html` and another `B.html`. The standalone Chinese pages show the instructions and ordered tool inputs. Each reviewer selects a verdict, cites a call and explains their reasoning. Each page can export and restore a local draft.
+
+```bash
+# Substitute the exported ballot paths.
+npm run blind -- score "$run" /path/to/A.json /path/to/B.json
+# Only for disputes, have a third person complete the generated C.html.
+npm run blind -- score "$run" /path/to/A.json /path/to/B.json /path/to/C.json
+```
+
+A disputed batch releases no scores until adjudication. Insufficient evidence stays visible in the exclusion count. A single-class batch reports counts with null precision, recall and F1. See the [review guide](docs/eval-review-guide.md) for local inputs, offline mode, selection limits and exit codes. Independent human review relies on the coordinator and reviewers. Codes and attestations cannot verify a person's identity.
+
 ### Evaluate reviewed sessions
 
 ```bash
@@ -141,7 +161,7 @@ npm run eval -- --fixture-dir=eval/fixtures --require-complete
 npx ts-node scripts/composite-replay.ts --dist --policy --all
 ```
 
-Both commands use the [same replay code](eval/replay.ts). They default to `eval/manifest.json` and support `--manifest=/path/to/manifest.json`. Keep custom manifests outside the fixture directory. Assign each ID to exactly one of `strong.ids`, `weak.ids`, or `unevaluable.ids`. For imported traces, have a reviewer set a boolean `label.drift`, set `label.annotated_by` to `human`, and remove the pending `[ANNOTATE: ...]` marker after review.
+Both commands use the [same replay code](eval/replay.ts). They default to `eval/manifest.json` and support `--manifest=/path/to/manifest.json`. Keep custom manifests outside the fixture directory. Assign each ID to exactly one of `strong.ids`, `weak.ids`, or `unevaluable.ids`. A failure taxonomy alone cannot establish who reviewed a case. For imported traces, have a reviewer set a boolean `label.drift`, set `label.annotated_by` to `human`, and remove the pending `[ANNOTATE: ...]` marker after review.
 
 The report includes the confusion matrix, per-type recall, missing IDs and exclusions. An undefined ratio is `null` in JSON. `--require-complete` exits nonzero on missing entries, unlisted traces, pending review or unusable evidence. It checks corpus readiness. Individual detection errors remain visible in the metrics.
 
@@ -321,11 +341,11 @@ Drift uses a curated benchmark of real agent sessions with human annotations.
 
 `worth_inspection: true` marks sessions that exhibit notable behavior (exploratory-but-valid, ambiguous boundary) — excluded from Precision/Recall but included in explainability evaluation.
 
-**Auto-collection:** Fixtures grow automatically as you use Drift. The hook collects high-confidence sessions (score ≥ 0.7 or ≤ 0.15) as candidates. Review with:
+**Development candidates** come from the high and low ends of the detector score distribution (≥ 0.70 or ≤ 0.15). The candidate tool shows predictions. Use it for diagnosis. The independent review command rejects these score-selected inputs.
 
 ```bash
 npx ts-node scripts/review-candidates.ts              # list candidates
-npx ts-node scripts/review-candidates.ts --approve-all  # stage for human review
+npx ts-node scripts/review-candidates.ts --approve-all  # preview only, leaves files in place
 ```
 
 **Manual contribution:** See `scripts/contribute.ts`. Real sessions only — synthetic traces not accepted.

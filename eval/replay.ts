@@ -69,7 +69,7 @@ function adaptTaxonomyFixture(raw: TaxonomyFixture): EvalFixture {
       annotator_notes:  raw.label?.annotator_notes,
       drift_type:       rootType as EvalFixture['label']['drift_type'],
       takeover_required: false,
-      annotated_by:     raw.label?.annotated_by ?? 'human',
+      annotated_by:     raw.label?.annotated_by ?? 'unreviewed',
       groundtruth_quality: 'strong',
     },
   }

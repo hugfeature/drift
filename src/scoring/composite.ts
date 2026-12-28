@@ -10,10 +10,8 @@
  *     any v0.2 hit ? cognitive_hit_floor : 0 // cognitive hit → lift to high band
  *   )
  *
- * v0.2 signals are zero-FP by construction, so a single hit is treated as
- * board-certain evidence and lifts the composite to the high-risk band rather
- * than being averaged down. When v0.2 is silent the composite degrades to the
- * trustworthy v0.1 continuous score.
+ * Eligible cognitive signals lift the session score to the configured floor.
+ * A clean calibration run cannot guarantee zero false positives on new traces.
  */
 
 import type { DriftScore, DriftStatus, DriftEvidence } from '../types/scoring'
@@ -75,7 +73,7 @@ export class CompositeScorer {
    * @param cognitiveSignals v0.2 PrimarySignal[] from runAllDetectors
    */
   fuse(executionScore: DriftScore, cognitiveSignals: PrimarySignal[]): CompositeRiskScore {
-    // Only the zero-FP cognitive signals lift the composite. Execution-layer
+    // Only allowlisted cognitive signals lift the composite. Execution-layer
     // signals that runAllDetectors also emits (stale_context / retry_density /
     // trajectory_divergence) are ignored here — they live in the v0.1 score.
     const cognitiveHits = cognitiveSignals.filter(isCognitiveHit)
@@ -169,7 +167,7 @@ export class CompositeScorer {
       evidence.push({
         signal:      'composite',
         observation:
-          `Cognitive-layer signal(s) fired (zero-FP, lifted composite to floor ` +
+          `Cognitive-layer signal(s) fired (configured floor ` +
           `${this.config.cognitive_hit_floor.toFixed(2)}): ${signalNames.join(', ')}`,
         value:       this.config.cognitive_hit_floor,
         details:     signalNames,

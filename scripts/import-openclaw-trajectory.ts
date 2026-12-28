@@ -214,10 +214,10 @@ function convertToFixture(
     },
     label: {
       session_id: `sess_${sessionId}`,
-      drift: false,
+      drift: null,
       takeover_required: false,
       annotator_notes: `Imported from a third-party CLI trajectory. ${totalToolCalls} tool calls across ${allPrompts.length} turns (${allPrompts.length} user interactions injected). Goal (turn #${goalIndex}): "${goalPrompt.slice(0, 80)}". [ANNOTATE: review and label]`,
-      annotated_by: 'human' as const,
+      annotated_by: 'unreviewed' as const,
     },
   }
 }

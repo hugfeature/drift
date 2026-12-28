@@ -8,6 +8,7 @@
     "build": "tsc --project tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "verify": "npm run typecheck && npm run build && npm test -- --runInBand && node -e \"require('./dist')\"",
     "test:verification": "jest tests/verification/",
     "test:safety": "jest tests/safety/",
     "demo": "ts-node examples/readme-typo-drift.ts",

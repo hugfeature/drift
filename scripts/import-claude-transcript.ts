@@ -255,10 +255,10 @@ function convertToFixture(
     },
     label: {
       session_id: `sess_${sessionId}`,
-      drift: false,
+      drift: null,
       takeover_required: false,
       annotator_notes: `Imported from Claude Code transcript. ${events.length} tool calls across ${prompts.length} user prompts (${emittedPrompts.size} user interactions injected). Goal (prompt #${goalIndex}): "${goalPrompt.slice(0, 80)}". [ANNOTATE: review and label]`,
-      annotated_by: 'human' as const,
+      annotated_by: 'unreviewed' as const,
     },
   }
 

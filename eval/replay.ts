@@ -175,6 +175,13 @@ export async function replay(
   for (const [i, event] of events.entries()) {
     if (event.type === 'goal_created' && event.source === 'human') {
       const message = event.payload?.message
+      // Older importers copied only the first 200 UTF-16 units into the
+      // opening event. Preserve the stored goal and its confirmed scope.
+      // Later markers, new complete prompts and different IDs are switches.
+      if (i === 0 && event.payload?.prompt_complete !== true &&
+          typeof message === 'string' && message.length === 200 &&
+          first?.raw?.length > message.length && first.raw.startsWith(message) &&
+          (!event.goal_id || !first.id || event.goal_id === first.id)) continue
       const next = typeof message === 'string' ? sanitizeGoal(message) : null
       // Some traces omit the initial marker. Never discard the first real
       // switch just because it happens to be the first goal_created event.

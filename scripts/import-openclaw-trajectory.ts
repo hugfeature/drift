@@ -156,7 +156,8 @@ function convertToFixture(
         source: 'human',
         goal_id: goalId,
         payload: {
-          message: turn.prompt.slice(0, 200),
+          message: turn.prompt,
+          prompt_complete: true,
         },
       })
     }
@@ -344,7 +345,8 @@ Example:
 
   const totalToolCalls = turns.reduce((sum, t) => sum + t.toolMetas.length, 0)
   const fixture = convertToFixture(turns, goalIndex, sessionId)
-  fs.writeFileSync(outputFile, JSON.stringify(fixture, null, 2))
+  // Never overwrite an input or a reviewed label during re-import.
+  fs.writeFileSync(outputFile, JSON.stringify(fixture, null, 2), { flag: 'wx', mode: 0o600 })
 
   const prompts = turns.map(t => t.prompt).filter(Boolean)
   console.log(`

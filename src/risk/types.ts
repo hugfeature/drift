@@ -20,11 +20,15 @@ export interface NormalizedEvent {
   timestamp: number
   tool_name: string
   tool_target?: string
+  /** A filename inferred from free text may describe an input, not the destination. */
+  target_inferred?: boolean
   domain: Domain
   goal_relation?: 'aligned' | 'refinement' | 'expansion' | 'unrelated'
   relation_confidence?: number
   is_refresh: boolean
   outcome: SignalOutcome
+  /** Missing on older, already-normalized fixtures. */
+  message_role?: 'human' | 'context' | 'tool' | 'agent'
   /** Original message/command text, used for retry key matching */
   raw_message?: string
 }

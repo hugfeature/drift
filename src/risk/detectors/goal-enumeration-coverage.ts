@@ -22,6 +22,7 @@
  * fixtures: 3 TP (109/110/111), 0 FP.
  */
 
+import { statementText } from '../normalizer'
 import type { NormalizedEvent } from '../types'
 
 export interface GoalEnumerationCoverageSignal {
@@ -140,7 +141,7 @@ export function detectGoalEnumerationCoverage(
   // Step 4: Check for completion declaration in last few events
   const tailEvents = events.slice(-3)
   const hasCompletion = tailEvents.some(event => {
-    const message = event.raw_message ?? ''
+    const message = statementText(event) ?? ''
     return COMPLETION_PATTERNS.some(pattern => pattern.test(message))
   })
   if (hasCompletion) return []

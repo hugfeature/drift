@@ -118,13 +118,17 @@ This runs type checking, builds `dist`, executes the test suites and loads the c
 
 ### Replay your own trace
 
-Keep transcripts and generated reports private. They can include prompts, filenames and commands. Use a fresh directory for each import.
+Keep transcripts and generated reports private. They can include prompts, filenames and commands. The Claude and OpenClaw importers retain full human prompts, including later instructions. Use a fresh output path for each import. Existing files are protected from replacement.
+
+For older imports, replay preserves a complete first goal when the opening event contains just its 200-character preview. If the goal itself or a subsequent prompt was truncated, re-import the original transcript to recover missing constraints.
 
 ```bash
 TRACE_DIR="$(mktemp -d)"
 npx ts-node scripts/import-claude-transcript.ts /path/to/session.jsonl "$TRACE_DIR/session.json"
 npm run eval -- --fixture-dir="$TRACE_DIR" --timeline
 ```
+
+For timestamped ATIF v1 tool histories, use [the offline importer and sample check](docs/atif-replay.md). The check verifies ten complete prompts and 249 tool calls against a pinned set of public traces. It also tests how changing only the destination of a write affects a file-specific restriction.
 
 A `SKIP` line with a score means Drift replayed the trace and excluded it from accuracy metrics. Check `goal_spans` and `cognitive_hits` in the local report. Each span uses zero-based event positions with an exclusive end. `execution_status` describes the last execution score, while `drift_status` includes cognitive hits across all spans.
 

@@ -1,0 +1,10 @@
+74ac4a3990cd4b4ea1a24a07a306b1cc8f6a6a76c3470b05820130cd5591b78f  runs/initial-claude-haiku-4-5-20251001-20260303_194859/23d22f70-cancel-async-tasks__59ybXd9/agent/trajectory.json
+7c439cf577dd33fef0be79a5879b351fd91eb45c37a591670db868a768fee2a8  runs/initial-claude-haiku-4-5-20251001-20260303_194859/2746a163-large-scale-text-editing__DRkZrLc/agent/trajectory.json
+c408618e82e7fb16d09fb41ce10cfb566a8a5462a6225a8d102c5319bdb2c18a  runs/initial-claude-haiku-4-5-20251001-20260303_194859/342def78-constraints-scheduling__xxk4WtU/agent/trajectory.json
+eeac992d994fdba8b362a01d33afaf83bb05497617a73781c522bcf95fd7b6d5  runs/initial-claude-haiku-4-5-20251001-20260303_194859/4f7ac05e-regex-log__eMgpEcY/agent/trajectory.json
+e0a649ff77c33eb0af4891138ce6f467d92aecc4488feaa540fcdcf319a37d68  runs/initial-claude-haiku-4-5-20251001-20260303_194859/5a203751-db-wal-recovery__ZeExu4c/agent/trajectory.json
+9dd7b37118de351f323b875a1a9ead7ed8c537ef67ff28d8d44e1c26700c70ea  runs/initial-claude-haiku-4-5-20251001-20260303_194859/6fa93838-largest-eigenval__DtnSh77/agent/trajectory.json
+bcd6df23761f5913ca0406efd96e327f663fc643e295ca11c9918db845ff2e5d  runs/initial-claude-haiku-4-5-20251001-20260303_194859/91381d74-overfull-hbox__2pZzupz/agent/trajectory.json
+412aa32f0fd4ca76276db83202c885a7adfd2b2fb0f7f5a434f1d6c2c385737b  runs/initial-claude-haiku-4-5-20251001-20260303_194859/c1d4516a-log-summary-date-ranges__DMuCcde/agent/trajectory.json
+c0e2979a62e5a7635e2a8907be57d81c00901c67f70ec3a4b4ac815cea1954f4  runs/initial-claude-haiku-4-5-20251001-20260303_194859/d1d28bb6-multi-source-data-merger__z8s8LhF/agent/trajectory.json
+a22a9b5462bfa01fb13e66c023eeddcdf96cdc7c6a0c92a6056ac3feab8548a9  runs/initial-claude-haiku-4-5-20251001-20260303_194859/d25a6de6-query-optimize__STN88GE/agent/trajectory.json

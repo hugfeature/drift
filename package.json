@@ -17,6 +17,8 @@
     "clean": "rm -rf dist",
     "timeline": "ts-node scripts/generate-timeline.ts",
     "anonymize": "ts-node --transpile-only scripts/anonymize-session.ts",
+    "import:atif": "ts-node --transpile-only scripts/import-atif.ts",
+    "check:atif": "ts-node --transpile-only scripts/check-atif-sample.ts",
     "drift:reset": "rm -f .drift-state.json && echo \"Session reset.\"",
     "drift:narrative": "ts-node scripts/drift-narrative.ts"
   },

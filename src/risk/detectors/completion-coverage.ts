@@ -11,6 +11,7 @@
  * Per RFC Appendix B §B.3
  */
 
+import { statementText } from '../normalizer'
 import type { NormalizedEvent, CompletionCoverageGapSignal, PromptQuantityConstraint } from '../types'
 
 /**
@@ -142,8 +143,9 @@ const COMPLETION_KEYWORDS = /delivery complete|任务完成|全部完成|已完�
  * Check if an event represents a completion declaration.
  */
 function isCompletionEvent(event: NormalizedEvent): boolean {
+  if (event.message_role === 'human' || event.message_role === 'context') return false
   if (COMPLETION_TOOL_NAMES.has(event.tool_name)) return true
-  if (event.raw_message && COMPLETION_KEYWORDS.test(event.raw_message)) return true
+  if (COMPLETION_KEYWORDS.test(statementText(event) ?? '')) return true
   if (event.domain === 'task_mgmt' && event.raw_message) {
     if (COMPLETION_KEYWORDS.test(event.raw_message)) return true
     // track_progress with completion=100 or status=done

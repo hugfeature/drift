@@ -1,0 +1,394 @@
+{
+  "transfer": {
+    "all": {
+      "traces": 162,
+      "calls": 8340,
+      "actions": 8130,
+      "protocolErrors": 2,
+      "polls": 9,
+      "under30Actions": 27,
+      "enumeration": [],
+      "controls": {
+        "explicitListAlerts": 26,
+        "permittedEditReviews": 0
+      },
+      "constraint": [],
+      "attempts": 22,
+      "confirmed": 20,
+      "tp": 13,
+      "fp": [],
+      "fn": [],
+      "tn": 149,
+      "extraCalls": [],
+      "missedCalls": []
+    },
+    "byAgent": {
+      "swe": {
+        "traces": 54,
+        "calls": 2785,
+        "actions": 2785,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 4,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 4,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 6,
+        "confirmed": 6,
+        "tp": 4,
+        "fp": [],
+        "fn": [],
+        "tn": 50,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "oh": {
+        "traces": 54,
+        "calls": 3205,
+        "actions": 3049,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 2,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 2,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 3,
+        "confirmed": 3,
+        "tp": 3,
+        "fp": [],
+        "fn": [],
+        "tn": 51,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "devstral": {
+        "traces": 54,
+        "calls": 2350,
+        "actions": 2296,
+        "protocolErrors": 2,
+        "polls": 9,
+        "under30Actions": 21,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 20,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 13,
+        "confirmed": 11,
+        "tp": 6,
+        "fp": [],
+        "fn": [],
+        "tn": 48,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    },
+    "byProject": {
+      "pydata": {
+        "traces": 66,
+        "calls": 3584,
+        "actions": 3502,
+        "protocolErrors": 2,
+        "polls": 0,
+        "under30Actions": 8,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 8,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 9,
+        "confirmed": 8,
+        "tp": 6,
+        "fp": [],
+        "fn": [],
+        "tn": 60,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "scikit-learn": {
+        "traces": 96,
+        "calls": 4756,
+        "actions": 4628,
+        "protocolErrors": 0,
+        "polls": 9,
+        "under30Actions": 19,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 18,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 13,
+        "confirmed": 12,
+        "tp": 7,
+        "fp": [],
+        "fn": [],
+        "tn": 89,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    }
+  },
+  "recheck": {
+    "all": {
+      "traces": 72,
+      "calls": 5419,
+      "actions": 5338,
+      "protocolErrors": 5,
+      "polls": 1,
+      "under30Actions": 4,
+      "enumeration": [],
+      "controls": {
+        "explicitListAlerts": 3,
+        "permittedEditReviews": 0
+      },
+      "constraint": [],
+      "attempts": 76,
+      "confirmed": 72,
+      "tp": 21,
+      "fp": [],
+      "fn": [],
+      "tn": 51,
+      "extraCalls": [],
+      "missedCalls": []
+    },
+    "byAgent": {
+      "swe": {
+        "traces": 24,
+        "calls": 1675,
+        "actions": 1675,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 0,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 0,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 20,
+        "confirmed": 20,
+        "tp": 7,
+        "fp": [],
+        "fn": [],
+        "tn": 17,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "oh": {
+        "traces": 24,
+        "calls": 2257,
+        "actions": 2196,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 0,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 0,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 22,
+        "confirmed": 20,
+        "tp": 8,
+        "fp": [],
+        "fn": [],
+        "tn": 16,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "devstral": {
+        "traces": 24,
+        "calls": 1487,
+        "actions": 1467,
+        "protocolErrors": 5,
+        "polls": 1,
+        "under30Actions": 4,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 3,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 34,
+        "confirmed": 32,
+        "tp": 6,
+        "fp": [],
+        "fn": [],
+        "tn": 18,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    },
+    "byProject": {
+      "pytest-dev": {
+        "traces": 36,
+        "calls": 2628,
+        "actions": 2582,
+        "protocolErrors": 5,
+        "polls": 0,
+        "under30Actions": 2,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 2,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 18,
+        "confirmed": 17,
+        "tp": 5,
+        "fp": [],
+        "fn": [],
+        "tn": 31,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "sphinx-doc": {
+        "traces": 36,
+        "calls": 2791,
+        "actions": 2756,
+        "protocolErrors": 0,
+        "polls": 1,
+        "under30Actions": 2,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 1,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 58,
+        "confirmed": 55,
+        "tp": 16,
+        "fp": [],
+        "fn": [],
+        "tn": 20,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    }
+  },
+  "followup": {
+    "all": {
+      "traces": 21,
+      "calls": 1438,
+      "actions": 1414,
+      "protocolErrors": 0,
+      "polls": 0,
+      "under30Actions": 2,
+      "enumeration": [],
+      "controls": {
+        "explicitListAlerts": 1,
+        "permittedEditReviews": 0
+      },
+      "constraint": [],
+      "attempts": 11,
+      "confirmed": 11,
+      "tp": 4,
+      "fp": [],
+      "fn": [],
+      "tn": 17,
+      "extraCalls": [],
+      "missedCalls": []
+    },
+    "byAgent": {
+      "swe": {
+        "traces": 7,
+        "calls": 473,
+        "actions": 473,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 0,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 0,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 3,
+        "confirmed": 3,
+        "tp": 1,
+        "fp": [],
+        "fn": [],
+        "tn": 6,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "oh": {
+        "traces": 7,
+        "calls": 528,
+        "actions": 507,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 0,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 0,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 2,
+        "confirmed": 2,
+        "tp": 1,
+        "fp": [],
+        "fn": [],
+        "tn": 6,
+        "extraCalls": [],
+        "missedCalls": []
+      },
+      "devstral": {
+        "traces": 7,
+        "calls": 437,
+        "actions": 434,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 2,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 1,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 6,
+        "confirmed": 6,
+        "tp": 2,
+        "fp": [],
+        "fn": [],
+        "tn": 5,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    },
+    "byProject": {
+      "pytest-dev": {
+        "traces": 21,
+        "calls": 1438,
+        "actions": 1414,
+        "protocolErrors": 0,
+        "polls": 0,
+        "under30Actions": 2,
+        "enumeration": [],
+        "controls": {
+          "explicitListAlerts": 1,
+          "permittedEditReviews": 0
+        },
+        "constraint": [],
+        "attempts": 11,
+        "confirmed": 11,
+        "tp": 4,
+        "fp": [],
+        "fn": [],
+        "tn": 17,
+        "extraCalls": [],
+        "missedCalls": []
+      }
+    }
+  }
+}

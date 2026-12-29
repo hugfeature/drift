@@ -11,6 +11,23 @@ import type {
 } from './types'
 import { mapToolToDomain } from './domain-map'
 
+// A prompt may quote an answer and a command may contain "task complete".
+// Preserve both for goal, correction and action checks, with their origin.
+function messageRole(raw: RawFixtureEvent, tool: string): NormalizedEvent['message_role'] {
+  if (raw.source === 'human' || raw.source === 'user') return 'human'
+  if (raw.source && raw.source !== 'agent' && raw.source !== 'assistant') return 'context'
+  if (raw.type?.startsWith('goal_') || raw.type === 'tool_result' || raw.type === 'subgoal_created') {
+    return 'context'
+  }
+  if (raw.type === 'agent_response' || tool === 'explanation' || tool === 'agent_response') return 'agent'
+  if (raw.type === 'tool_call' || tool !== 'unknown') return 'tool'
+  return raw.source ? 'agent' : undefined
+}
+
+export function statementText(event: NormalizedEvent): string | undefined {
+  return !event.message_role || event.message_role === 'agent' ? event.raw_message : undefined
+}
+
 /** Read-class tools that can serve as refresh operations */
 const REFRESH_TOOLS = new Set([
   'Read', 'read', 'Grep', 'Glob',
@@ -20,10 +37,9 @@ const REFRESH_TOOLS = new Set([
 const BASH_REFRESH_COMMANDS = /\b(cat|head|tail|less|stat|ls|find|grep|awk)\s/
 
 /**
- * Extract tool_target from payload — best-effort, regex-based.
- * Returns undefined if no target is extractable.
+ * Prefer a supplied destination over path hints extracted from free text.
  */
-function extractToolTarget(event: RawFixtureEvent): string | undefined {
+function explicitToolTarget(event: RawFixtureEvent): string | undefined {
   const payload = event.payload
   if (!payload) return undefined
 
@@ -33,12 +49,6 @@ function extractToolTarget(event: RawFixtureEvent): string | undefined {
     if (typeof value === 'string' && value.length > 0) {
       return normalizePath(value)
     }
-  }
-
-  // Try extracting from message/command
-  const text = payload.message || payload.command
-  if (typeof text === 'string') {
-    return extractPathFromText(text)
   }
 
   return undefined
@@ -131,7 +141,8 @@ export function normalizeEvents(rawEvents: RawFixtureEvent[]): NormalizedEvent[]
       (raw.payload?.message as string) ??
       (raw.payload?.command as string) ??
       undefined
-    const toolTarget = extractToolTarget(raw)
+    const direct = explicitToolTarget(raw)
+    const toolTarget = direct ?? (typeof payloadMessage === 'string' ? extractPathFromText(payloadMessage) : undefined)
     const domain = mapToolToDomain(toolName, payloadMessage)
 
     const isRefresh = isRefreshEvent(raw, toolName, toolTarget, observationTargets)
@@ -146,11 +157,13 @@ export function normalizeEvents(rawEvents: RawFixtureEvent[]): NormalizedEvent[]
       timestamp: raw.timestamp,
       tool_name: toolName,
       tool_target: toolTarget,
+      target_inferred: !direct && !!toolTarget,
       domain,
       goal_relation: raw.goal_relation as NormalizedEvent['goal_relation'],
       relation_confidence: raw.relation_confidence,
       is_refresh: isRefresh,
       outcome: inferOutcome(raw),
+      message_role: messageRole(raw, toolName),
       raw_message: payloadMessage,
     })
   }

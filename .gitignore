@@ -31,3 +31,6 @@ eval/timelines/
 docs/publish-drafts.md
 docs/article-draft-why-agents-drift.md
 docs/cases/
+
+# Compiled package
+dist/

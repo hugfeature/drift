@@ -6,11 +6,9 @@ Drift detects when an agent stops converging on your goal — whether it's expan
 
 > ⚡ **The 45-minute typo incident** — I asked an agent to fix a README typo. 45 minutes later it had restructured the entire project. All tests passed. Lint was clean. The commit message was beautiful. But the agent was no longer working on what I asked.
 >
-> Output-layer eval tools (RAGAS, DeepEval) can't catch this. So I built Drift.
+> **Try a regression in one command.** After `npm ci`, run `npm test -- --runInBand tests/eval/replay.test.ts`. The same three edits are allowed after a user authorizes a fix and flagged after a user switches to read-only review.
 >
-> **Current benchmark: F1 0.80 · Recall 0.89 · Precision 0.73** on 41 strong fixtures. Threshold `drifting ≥ 0.45` is tuned for high recall — **in runtime governance, a missed drift costs more than a false alarm.** Evolution: F1 0.545 (5/22) → peak F1 0.829 / P 0.773 (5/28, after scoring upgrades + fixture expansion) → current 0.80 (recall-tuned after adding 5 cognitive-layer cases for v0.2 risk-layer eval). Methodology below.
->
-> **v0.2 (cognitive layer, experimental):** 3 new risk signals — `completion_coverage` · `assertion_without_verification` · `obligation_closure` — target a failure class where the agent executes flawlessly but does the wrong/incomplete thing. RFC coverage matrix: 6/6 cognitive-failure cases (063–068). Measured enrichment lands in RFC Appendix C (pending replay). See [`docs/rfc-risk-layer-v0.1.md`](docs/rfc-risk-layer-v0.1.md).
+> **Evaluation status.** The [manifest](eval/manifest.json) lists 47 local sessions (39 strong, 3 weak, 5 excluded). This repository contains the code and regression tests. The real sessions stay private. The historical F1 of 0.800 used an earlier 41-session set and has not been remeasured with this replay logic.
 
 ```
 Goal: "fix README typo"
@@ -107,56 +105,93 @@ If you build or run Agent eval pipelines, drift complements rather than replaces
 - **Evidence chains** — every detection comes with `signal → observation → details`, not just a score
 - **Real-session-only fixture policy** — synthetic traces rejected; fixtures grow via auto-collection hook + human review
 
-**Eval methodology breakdown** is documented in the "Eval Methodology" section below. Reproduce the current benchmark (F1 0.80, recall-favoring) with `npx ts-node eval/runner.ts --fixture-dir=eval/fixtures-valid`.
-
----
-
 ## Quick Start
 
 ```bash
 git clone https://github.com/hugfeature/drift
 cd drift
-npm install
-
-# Run eval benchmark
-npx ts-node eval/runner.ts --fixture-dir=eval/fixtures-valid
-
-# Generate temporal timelines
-npx ts-node eval/runner.ts --fixture-dir=eval/fixtures-valid --timeline
+npm ci
+npm run verify
 ```
+
+This runs type checking, builds `dist`, executes the test suites and loads the compiled package. No model key or local transcripts are required. The [permission regressions](tests/eval/replay.test.ts) use constructed events for testing only.
 
 ### Replay your own trace
 
-Point Drift at a real Claude Code transcript and get a drift report in seconds —
-no need to run the bundled fixtures.
+Keep transcripts and generated reports private. They can include prompts, filenames and commands. The Claude and OpenClaw importers retain full human prompts, including later instructions. Use a fresh output path for each import. Existing files are protected from replacement.
+
+For older imports, replay preserves a complete first goal when the opening event contains just its 200-character preview. If the goal itself or a subsequent prompt was truncated, re-import the original transcript to recover missing constraints.
 
 ```bash
-# 1. Find your real sessions (sorted by tool-call count)
-npx ts-node scripts/import-claude-transcript.ts --scan \
-  ~/<agent—dir>/projects/<your-project-slug>/
-
-# 2. Convert one session into a Drift fixture
-mkdir -p /tmp/my-trace
-npx ts-node scripts/import-claude-transcript.ts \
-  ~/<agent—dir>/projects/<slug>/<session-id>.jsonl \
-  /tmp/my-trace/session.json
-
-# 3. Score it
-npx ts-node eval/runner.ts --fixture-dir=/tmp/my-trace
+TRACE_DIR="$(mktemp -d)"
+npx ts-node scripts/import-claude-transcript.ts /path/to/session.jsonl "$TRACE_DIR/session.json"
+npm run eval -- --fixture-dir="$TRACE_DIR" --timeline
 ```
 
-**Current benchmark (41 strong fixtures):**
+For timestamped ATIF v1 tool histories, use [the offline importer and sample check](docs/atif-replay.md). The check verifies ten complete prompts and 249 tool calls against a pinned set of public traces. It also tests how changing only the destination of a write affects a file-specific restriction.
 
-```
-Precision: 0.727
-Recall:    0.889
-F1:        0.800
+A `SKIP` line with a score means Drift replayed the trace and excluded it from accuracy metrics. Check `goal_spans` and `cognitive_hits` in the local report. Each span uses zero-based event positions with an exclusive end. `execution_status` describes the last execution score, while `drift_status` includes cognitive hits across all spans.
+
+A human `goal_created` event carrying a distinct, usable prompt starts a new scope for cognitive checks. This treats the prompt as a replacement goal. A clarification that inherits earlier constraints can still require manual review. The execution layer keeps its existing final-window behavior.
+
+### Paired SWE-bench replay
+
+[Initial diagnostic report (中文)](docs/paired-eval.md) · [Current results](eval/paired/results.json) · [Cross-project follow-up (中文)](docs/cross-project-review.md)
+
+Replay 42 issues across SWE-agent and OpenHands with 126 public tool histories. This experiment compares test-directory edits and reproduction-script launches to tool evidence. It also checks for source changes after a rerun. These observations have no human drift labels. The experimental script checks stay outside scoring.
+
+After `npm ci`, use Node 24 and Python 3.9+ to reproduce the comparison. The opt-in download uses about 412 MB. The replay never executes recorded commands.
+
+```bash
+work="$(mktemp -d)"
+npm run eval:paired -- fetch "$work"
+python3 eval/paired/reference.py "$work"
+npm run eval:paired -- verify "$work"
 ```
 
-> Threshold `drifting ≥ 0.45` is tuned for high recall — in runtime governance,
-> missing a real drift is worse than flagging a benign one. An earlier
-> precision-favoring config peaked at F1 0.829 / P 0.773 / R 0.895 (5/28, before
-> 5 cognitive-layer cases were added for v0.2 risk-layer evaluation).
+### Cross-project checks
+
+An additional 255 public histories cover 85 issues across xarray, scikit-learn, pytest and Sphinx. This focused replay runs the detectors over tool inputs and structured edit acknowledgements. See the [stage-by-stage findings](docs/cross-project-review.md) and [machine-readable results](eval/paired/transfer-results.json). The optional download uses about 834 MB.
+
+```bash
+work="$(mktemp -d)"
+npm run eval:transfer -- fetch "$work"
+python3 eval/paired/reference.py "$work" --transfer
+npm run eval:transfer -- verify "$work"
+```
+
+The `test_directory_write` finding requires an applicable instruction, a structured destination under `tests/` or a `test_*.py` module under `testing/`, and affirmative tool feedback. It appears in `goal_spans[].review` with a zero-based event index. The Claude hook also prints an advisory on stderr after a confirmed edit. The finding itself never raises the composite score or blocks a tool. Logs with no structured write outcome cannot establish this finding.
+
+### Independent blind review
+
+Use Node 24 after `npm ci`. This optional pilot downloads only the [ten pinned histories](docs/atif-holdout.sha256), checks each SHA-256 digest and freezes predictions before review. These are different tasks from the ten development examples above. The pilot has 572 calls and no human labels yet.
+
+```bash
+run=eval/heldout/pilot-01
+npm run blind -- sample --download "$run"
+```
+
+Keep `private.json` with the coordinator. Give one authorized reviewer `A.html` and another `B.html`. The standalone Chinese pages show the instructions and ordered tool inputs. Each reviewer selects a verdict, cites a call and explains their reasoning. Each page can export and restore a local draft.
+
+```bash
+# Substitute the exported ballot paths.
+npm run blind -- score "$run" /path/to/A.json /path/to/B.json
+# Only for disputes, have a third person complete the generated C.html.
+npm run blind -- score "$run" /path/to/A.json /path/to/B.json /path/to/C.json
+```
+
+A disputed batch releases no scores until adjudication. Insufficient evidence stays visible in the exclusion count. A single-class batch reports counts with null precision, recall and F1. See the [review guide](docs/eval-review-guide.md) for local inputs, offline mode, selection limits and exit codes. Independent human review relies on the coordinator and reviewers. Codes and attestations cannot verify a person's identity.
+
+### Evaluate reviewed sessions
+
+```bash
+npm run eval -- --fixture-dir=eval/fixtures --require-complete
+npx ts-node scripts/composite-replay.ts --dist --policy --all
+```
+
+Both commands use the [same replay code](eval/replay.ts). They default to `eval/manifest.json` and support `--manifest=/path/to/manifest.json`. Keep custom manifests outside the fixture directory. Assign each ID to exactly one of `strong.ids`, `weak.ids`, or `unevaluable.ids`. A failure taxonomy alone cannot establish who reviewed a case. For imported traces, have a reviewer set a boolean `label.drift`, set `label.annotated_by` to `human`, and remove the pending `[ANNOTATE: ...]` marker after review.
+
+The report includes the confusion matrix, per-type recall, missing IDs and exclusions. An undefined ratio is `null` in JSON. `--require-complete` exits nonzero on missing entries, unlisted traces, pending review or unusable evidence. It checks corpus readiness. Individual detection errors remain visible in the metrics.
 
 ---
 
@@ -243,13 +278,7 @@ Agent Event Stream
 
 **Composite risk score (one number for downstream consumers):**
 
-The execution layer (continuous score) and the cognitive layer (zero-FP discrete signals) are fused via **layered-max**: a cognitive-layer hit lifts the composite into the high-risk band so it is never diluted, otherwise the composite degrades to the trustworthy execution score. This yields a single explainable risk number — the input the authorization layer reads.
-
-```
-composite = max(execution_score, any_cognitive_hit ? 0.85 : 0)
-```
-
-On the strong tier this lifts recall (0.889 → 0.929) while holding precision (0.722 ≈ 0.727 baseline). Reproduce with `npx ts-node scripts/composite-replay.ts`. Design: [`docs/rfc-scoring-and-authorization-roadmap.md`](docs/rfc-scoring-and-authorization-roadmap.md) §A3.
+The composite takes the larger of the execution score and a floor of 0.85 when an eligible cognitive signal fires. The [current thresholds](src/types/composite.ts) are 0.43 for drifting and 0.75 for lost. These are heuristics. The [design notes](docs/rfc-scoring-and-authorization-roadmap.md) describe the original calibration.
 
 ---
 
@@ -289,7 +318,7 @@ Every drift detection includes a structured diagnostic:
 Generate per-event temporal trajectories for visualization:
 
 ```bash
-npx ts-node eval/runner.ts --fixture-dir=eval/fixtures-valid --timeline
+npm run eval -- --fixture-dir=eval/fixtures --timeline
 # Output: eval/timelines/*.timeline.json
 ```
 
@@ -320,8 +349,9 @@ Temporal signatures distinguish drift types:
 Drift uses a curated benchmark of real agent sessions with human annotations.
 
 **Data quality tiers:**
-- `fixtures-valid/` — 41 strong fixtures (clear goals, human annotations)
-- `quarantine/` — fixtures with ambiguous goals or broken data
+- **Strong** provides the primary metrics. A partial set is marked as such.
+- **Weak** contributes to the combined evaluable set and has separate metrics.
+- **Unevaluable**, pending review, unlisted and unscored traces stay out of every confusion matrix, error breakdown and recall denominator.
 
 **Label schema (tri-state):**
 
@@ -339,11 +369,11 @@ Drift uses a curated benchmark of real agent sessions with human annotations.
 
 `worth_inspection: true` marks sessions that exhibit notable behavior (exploratory-but-valid, ambiguous boundary) — excluded from Precision/Recall but included in explainability evaluation.
 
-**Auto-collection:** Fixtures grow automatically as you use Drift. The hook collects high-confidence sessions (score ≥ 0.7 or ≤ 0.15) as candidates. Review with:
+**Development candidates** come from the high and low ends of the detector score distribution (≥ 0.70 or ≤ 0.15). The candidate tool shows predictions. Use it for diagnosis. The independent review command rejects these score-selected inputs.
 
 ```bash
 npx ts-node scripts/review-candidates.ts              # list candidates
-npx ts-node scripts/review-candidates.ts --approve-all  # approve high-confidence
+npx ts-node scripts/review-candidates.ts --approve-all  # preview only, leaves files in place
 ```
 
 **Manual contribution:** See `scripts/contribute.ts`. Real sessions only — synthetic traces not accepted.
@@ -367,7 +397,8 @@ src/
 └── adapters/       Claude Code hook
 
 eval/
-├── fixtures-valid/ 41 strong labeled sessions
+├── manifest.json   Reviewed tier assignments
+├── fixtures/       Local real sessions (gitignored)
 ├── candidates/     Auto-collected sessions pending human review
 ├── quarantine/     Fixtures with broken/ambiguous data
 ├── timelines/      Generated temporal trajectories (gitignored)

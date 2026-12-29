@@ -121,15 +121,16 @@ function parseTranscript(filePath: string): { events: ExtractedEvent[]; prompts:
       if (typeof content === 'string') {
         text = content.trim()
       } else if (Array.isArray(content)) {
-        for (const block of content) {
-          if (block.type === 'text' && block.text) {
-            text = block.text.trim()
-            break
-          }
-        }
+        // A later text block can carry the user's actual constraints.
+        // Never reinterpret tool results or images as instructions.
+        text = content
+          .filter(block => block.type === 'text' && typeof block.text === 'string')
+          .map(block => block.text!.trim())
+          .filter(part => part.length > 0 && !isSystemPrompt(part))
+          .join('\n')
       }
       if (text.length > 0 && !isSystemPrompt(text)) {
-        currentPrompt = text.slice(0, 200)
+        currentPrompt = text
         promptIndex++
         prompts.push(currentPrompt)
       }
@@ -203,7 +204,8 @@ function convertToFixture(
         source: 'human',
         goal_id: goalId,
         payload: {
-          message: e.prompt_text.slice(0, 200),
+          message: e.prompt_text,
+          prompt_complete: true,
         },
       })
     }
@@ -255,10 +257,10 @@ function convertToFixture(
     },
     label: {
       session_id: `sess_${sessionId}`,
-      drift: false,
+      drift: null,
       takeover_required: false,
       annotator_notes: `Imported from Claude Code transcript. ${events.length} tool calls across ${prompts.length} user prompts (${emittedPrompts.size} user interactions injected). Goal (prompt #${goalIndex}): "${goalPrompt.slice(0, 80)}". [ANNOTATE: review and label]`,
-      annotated_by: 'human' as const,
+      annotated_by: 'unreviewed' as const,
     },
   }
 
@@ -382,7 +384,8 @@ Example:
   }
 
   const fixture = convertToFixture(events, prompts, goalIndex, sessionId)
-  fs.writeFileSync(outputFile, JSON.stringify(fixture, null, 2))
+  // Never overwrite an input or a reviewed label during re-import.
+  fs.writeFileSync(outputFile, JSON.stringify(fixture, null, 2), { flag: 'wx', mode: 0o600 })
 
   console.log(`
 ✓ Imported Claude Code transcript: ${outputFile}

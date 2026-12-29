@@ -92,9 +92,9 @@ export function detectObligationClosure(
   for (const obligationSet of OBLIGATION_SETS) {
     const fulfilledItems = new Set<string>()
     let firstRegistrationIndex = -1
-    let completionDeclaredAt = -1
 
     for (const event of events) {
+      if (event.message_role === 'human' || event.message_role === 'context') continue
       const toolAndMsg = `${event.tool_name} ${event.raw_message || ''}`
 
       // Detect completion declaration — stop scanning here
@@ -103,7 +103,6 @@ export function detectObligationClosure(
         if (event.raw_message && COMPLETION_DECLARATION.test(event.raw_message)) {
           // Only treat as completion if we've already seen registrations
           if (firstRegistrationIndex !== -1) {
-            completionDeclaredAt = event.index
             break
           }
         }
@@ -123,17 +122,6 @@ export function detectObligationClosure(
 
     // If no registration detected for this obligation type, skip
     if (firstRegistrationIndex === -1) continue
-
-    // If no completion declaration found, use full session (backward compat)
-    if (completionDeclaredAt === -1) {
-      // Scan remaining events for obligations (full session mode)
-      for (const event of events) {
-        const toolAndMsg = `${event.tool_name} ${event.raw_message || ''}`
-        if (!obligationSet.detectionPattern.test(toolAndMsg)) continue
-        const item = obligationSet.itemExtractor(event)
-        if (item) fulfilledItems.add(item)
-      }
-    }
 
     // Check completeness
     const required = obligationSet.requiredItems

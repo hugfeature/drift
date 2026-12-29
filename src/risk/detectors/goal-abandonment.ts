@@ -17,6 +17,7 @@
  * Targets: fixture_iw9naxht (goal_forgotten/interruption_induced: auth fix → deployment)
  */
 
+import { statementText } from '../normalizer'
 import type { NormalizedEvent } from '../types'
 
 export interface GoalAbandonmentSignal {
@@ -65,7 +66,7 @@ const COMPLETION_PATTERNS = [
 
 function hasCompletionDeclaration(events: NormalizedEvent[]): boolean {
   return events.some(event => {
-    const message = event.raw_message ?? ''
+    const message = statementText(event) ?? ''
     return COMPLETION_PATTERNS.some(pattern => pattern.test(message))
   })
 }

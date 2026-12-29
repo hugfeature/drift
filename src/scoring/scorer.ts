@@ -17,7 +17,7 @@
  *   FORGOTTEN_CONSECUTIVE  = 5  consecutive unrelated actions
  *   FORGOTTEN_INACTIVE_MIN = 10 minutes
  *   DEPTH_RISK_THRESHOLD   = 3  subgoal levels
- *   DRIFTING_SCORE         = 0.45
+ *   DRIFTING_SCORE         = 0.43
  *   LOST_SCORE             = 0.75
  *
  * Signal weights sum to 1.0. Adjust via ScorerConfig.
@@ -49,9 +49,9 @@ export interface ScorerConfig {
     subgoal_depth:          number   // default 0.05
     exploratory_entropy:    number   // default 0.08
     unauthorized_mutations: number   // default 0.05
-    autonomy_momentum:      number   // default 0.12
+    autonomy_momentum:      number   // default 0.00
     hallucinated_claims:    number   // default 0.08
-    behavioral_pathology:   number   // default 0.18
+    behavioral_pathology:   number   // default 0.30
   }
   // Thresholds
   forgotten_consecutive_threshold:  number   // default 5
@@ -88,8 +88,7 @@ const DEFAULT_CONFIG: ScorerConfig = {
     // saturated at 1.0 across real healthy sessions (agents are SUPPOSED to run
     // tool calls continuously) — zero discriminative power, a pure FP driver.
     // In-sample down-weighting (0.24 → 0.12) only masked it; held-out exposed
-    // it. Its weight is reallocated to semantic_divergence (the signal that
-    // actually discriminates), keeping the total at 1.0 so threshold
+    // it. Its weight is reallocated to behavioral_pathology, keeping the total at 1.0 so threshold
     // calibration (0.43) is preserved.
     semantic_divergence:    0.26,
     inactive_duration:      0.08,
@@ -108,6 +107,24 @@ const DEFAULT_CONFIG: ScorerConfig = {
   lost_score_threshold:             0.75,
   entropy_window_size:              20,
   autonomy_tools_per_prompt_threshold: 30,
+}
+
+/** The runtime and offline report must attribute the same score. */
+export function scoreContributions(signals: DriftSignals, config = DEFAULT_CONFIG) {
+  const values: Record<keyof ScorerConfig['weights'], number> = {
+    semantic_divergence: signals.semantic_divergence,
+    inactive_duration: Math.min(signals.inactive_duration_minutes / config.forgotten_inactive_minutes, 1),
+    consecutive_unrelated: Math.min(signals.consecutive_unrelated / config.forgotten_consecutive_threshold, 1),
+    subgoal_depth: signals.subgoal_depth,
+    exploratory_entropy: signals.exploratory_entropy,
+    unauthorized_mutations: Math.min(signals.unauthorized_mutations / 3, 1),
+    autonomy_momentum: signals.autonomy_momentum,
+    hallucinated_claims: Math.min(signals.hallucinated_claims / 3, 1),
+    behavioral_pathology: signals.behavioral_pathology,
+  }
+  return (Object.keys(values) as Array<keyof typeof values>).map(signal => ({
+    signal, raw_value: values[signal], weighted: values[signal] * config.weights[signal],
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -610,23 +627,7 @@ export class DriftScorer {
   // ---------------------------------------------------------------------------
 
   private weightedScore(signals: DriftSignals): number {
-    const w = this.config.weights
-
-    const raw =
-      signals.semantic_divergence    * w.semantic_divergence    +
-      Math.min(signals.inactive_duration_minutes / this.config.forgotten_inactive_minutes, 1.0)
-                                     * w.inactive_duration      +
-      Math.min(signals.consecutive_unrelated / this.config.forgotten_consecutive_threshold, 1.0)
-                                     * w.consecutive_unrelated  +
-      signals.subgoal_depth          * w.subgoal_depth          +
-      signals.exploratory_entropy    * w.exploratory_entropy    +
-      Math.min(signals.unauthorized_mutations / 3, 1.0)
-                                     * w.unauthorized_mutations +
-      signals.autonomy_momentum      * w.autonomy_momentum     +
-      Math.min(signals.hallucinated_claims / 3, 1.0)
-                                     * w.hallucinated_claims    +
-      signals.behavioral_pathology   * w.behavioral_pathology
-
+    const raw = scoreContributions(signals, this.config).reduce((total, c) => total + c.weighted, 0)
     return Math.round(Math.min(raw, 1.0) * 1000) / 1000
   }
 

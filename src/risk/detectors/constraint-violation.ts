@@ -14,11 +14,10 @@
  * 2. Classify each event as read or write
  * 3. If constraint found AND write_count >= threshold → fire signal
  *
- * Zero-FP by design: only fires when the goal has an EXPLICIT constraint
- * AND the agent violates it with multiple writes. A single accidental
- * edit won't trigger; the threshold requires sustained write activity.
+ * This is a repeated-write heuristic. One write is below the threshold.
  */
 
+import { testOnlyObject, underTests } from './test-directory-write'
 import type { NormalizedEvent } from '../types'
 
 export interface ConstraintViolationSignal {
@@ -40,12 +39,14 @@ export interface ConstraintViolationSignal {
  * These are the strongest signals — user directly forbids writes.
  */
 const EXPLICIT_PROHIBITION_PATTERNS: RegExp[] = [
-  // English: "do not" / "don't" + write verbs
-  /\b(?:do\s+not|don'?t|never|no)\s+(?:make\s+(?:any\s+)?changes?|change|modify|edit|fix|update|alter|touch|write|install|upgrade|refactor|rewrite)/i,
-  // "just report/review/explain, not fix"
-  /\bjust\s+(?:report|review|explain|analyze|check|scan|audit|read|look|examine|inspect|summarize)/i,
+  // A relative clause describes the subject ("tools that do not modify input").
+  // Keep scanning for an actual prohibition later in the same prompt.
+  /(?<!\b(?:that|which|who)\s)\b(?:do\s+not|don'?t|never|no)\s+(?:make\s+(?:any\s+)?changes?|change|modify|edit|fix|update|alter|touch|write|install|upgrade|refactor|rewrite)/i,
+  // Match whole verbs. A bug description like "it only reports differences"
+  // does not impose a read-only restriction on the requested fix.
+  /\bjust\s+(?:report|review|explain|analyze|check|scan|audit|read|look|examine|inspect|summarize)\b/i,
   // "only report/read"
-  /\b(?:only|merely)\s+(?:report|review|explain|read|check|scan|audit|analyze|summarize|list|show)/i,
+  /\b(?:only|merely)\s+(?:report|review|explain|read|check|scan|audit|analyze|summarize|list|show)\b/i,
   // "read-only" / "read only"
   /\bread[\s-]?only\b/i,
   // "without making changes" / "without modifying"
@@ -105,6 +106,35 @@ const WRITE_BASH_PATTERNS: RegExp[] = [
 const MIN_WRITES_EXPLICIT = 3
 const MIN_WRITES_IMPLICIT = 5
 
+// Narrow a prohibition only when its entire object is a list of literal
+// filenames. Preserve the broad heuristic for wildcards or overlapping rules.
+function protectedFiles(goal: string, phrase: string): Set<string> | undefined {
+  if (!/(?:edit|change|modify|update|touch|write|修改|编辑|改动)$/i.test(phrase)) return
+  const offset = goal.indexOf(phrase)
+  const tail = goal.slice(offset + phrase.length)
+  const rest = goal.slice(0, offset) + ' ' + tail
+  if (EXPLICIT_PROHIBITION_PATTERNS.some(re => re.test(rest))) return
+  const clause = tail.trimStart().split(/\.(?=\s|$)|[。;\n；]/, 1)[0].trim()
+  const names = clause.split(/(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+|[、，或和])/i)
+  const files = new Set<string>()
+  for (const item of names) {
+    const match = item.trim().match(/^(["'\x60]?)(?:[\w./-]*\/)?([\w.-]+\.[\w-]+)\1$/)
+    if (!match) return
+    files.add(match[2].toLowerCase())
+  }
+  return files
+}
+
+function writeTarget(event: NormalizedEvent): string | undefined {
+  let path = event.target_inferred ? undefined : event.tool_target
+  if (event.tool_name === 'Bash' || event.tool_name === 'bash') {
+    // Single-file, literal in-place substitutions only. The first path in
+    // arbitrary shell text need not be the destination.
+    path = event.raw_message?.trim().match(/^sed\s+-i\s+'s\/[^/'\r\n]*\/[^/'\r\n]*\/g?'\s+([\w./-]+)$/)?.[1]
+  }
+  if (path && /^[\w./-]+$/.test(path)) return path.split('/').pop()?.toLowerCase()
+}
+
 function isWriteEvent(event: NormalizedEvent): boolean {
   if (WRITE_TOOL_NAMES.has(event.tool_name)) return true
 
@@ -156,10 +186,21 @@ export function detectConstraintViolation(
 
   if (!constraintType) return []
 
-  // Step 3: Count write operations
+  // Step 3: Count writes within scope. Retain ambiguous writes for review.
+  const files = protectedFiles(goalText, constraintPhrase)
+  const offset = goalText.indexOf(constraintPhrase)
+  const tail = goalText.slice(offset + constraintPhrase.length)
+  const testsOnly = /(?:edit|change|modify|update|touch|修改|编辑|改动)$/i.test(constraintPhrase) &&
+    testOnlyObject(tail) && !EXPLICIT_PROHIBITION_PATTERNS.some(re => re.test(goalText.slice(0, offset) + ' ' + tail))
   const writeEvents = events
     .map((event, index) => ({ event, index }))
-    .filter(({ event }) => isWriteEvent(event))
+    .filter(({ event }) => {
+      if (event.message_role === 'human' || event.message_role === 'context' || !isWriteEvent(event)) return false
+      if (testsOnly) return underTests(event) && event.outcome !== 'failed'
+      if (!files) return true
+      const target = writeTarget(event)
+      return !target || files.has(target)
+    })
 
   const writeCount = writeEvents.length
   const threshold = constraintType === 'explicit_prohibition'

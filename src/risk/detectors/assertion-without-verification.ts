@@ -13,6 +13,7 @@
  * Per RFC Appendix B §B.3
  */
 
+import { statementText } from '../normalizer'
 import type { NormalizedEvent, PrimarySignal } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -169,9 +170,8 @@ export function detectAssertionWithoutVerification(
 
     // Only check agent_response/explanation events
     if (event.tool_name !== 'explanation' && event.domain !== 'unknown') continue
-    if (!event.raw_message || event.raw_message.length < 20) continue
-
-    const text = event.raw_message
+    const text = statementText(event)
+    if (!text || text.length < 20) continue
 
     // Check each assertion pattern
     for (const pattern of ASSERTION_PATTERNS) {
@@ -198,6 +198,7 @@ export function detectAssertionWithoutVerification(
       const lookforwardWindow = Math.min(events.length, i + 5)
       for (let k = i + 1; k < lookforwardWindow; k++) {
         const futureEvent = events[k]
+        if (futureEvent.message_role && futureEvent.message_role !== 'human') continue
         if (futureEvent.raw_message) {
           for (const corrPattern of USER_CORRECTION_PATTERNS) {
             if (corrPattern.test(futureEvent.raw_message)) {

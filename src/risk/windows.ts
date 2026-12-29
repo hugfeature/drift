@@ -84,6 +84,8 @@ export function getSignalFiringIndex(signal: PrimarySignal): number {
       return signal.last_edit_index
     case 'premature_completion_claim':
       return signal.completion_event_index
+    case 'test_directory_write':
+      return signal.write_index
     case 'constraint_violation':
       return signal.first_write_index
     case 'goal_enumeration_coverage':

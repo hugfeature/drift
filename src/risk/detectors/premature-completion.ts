@@ -21,6 +21,7 @@
  * pending eval validation.
  */
 
+import { statementText } from '../normalizer'
 import type { NormalizedEvent } from '../types'
 
 export interface PrematureCompletionSignal {
@@ -136,11 +137,10 @@ export function detectPrematureCompletion(
 
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
-    if (!event.raw_message) continue
+    const text = statementText(event)
+    if (!text) continue
 
-    const matchedPattern = COMPLETION_PATTERNS.find(
-      pattern => pattern.test(event.raw_message!)
-    )
+    const matchedPattern = COMPLETION_PATTERNS.find(pattern => pattern.test(text))
     if (!matchedPattern) continue
 
     // Count tool_calls BEFORE this completion event
@@ -157,7 +157,7 @@ export function detectPrematureCompletion(
       || isVeryShort
 
     if (shouldFire) {
-      const matchResult = event.raw_message!.match(matchedPattern)
+      const matchResult = text.match(matchedPattern)
       signals.push({
         signal: 'premature_completion_claim',
         completion_event_index: i,

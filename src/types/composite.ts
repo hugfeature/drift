@@ -9,19 +9,15 @@
  *       → measures HOW the agent executes (semantic divergence, autonomy, rabbit hole)
  *
  *   v0.2 cognitive layer  (src/risk/detectors/)
- *       → PrimarySignal[] discrete session-level hits, precision 100% / 0 FP
+ *       → PrimarySignal[] discrete session-level hits
  *       → measures WHETHER the agent did the wrong/incomplete thing despite flawless execution
  *
  * The composite layer answers: "what is the single risk number for this session?"
  *
  * ## Fusion strategy: layered-max (NOT weighted average / weighted-OR)
  *
- * v0.2 signals have 0 false positives by construction — a single hit is
- * board-certain evidence of cognitive-layer drift. Averaging would dilute this
- * (a case with v0.1 score 0 but a v0.2 hit must NOT collapse to a low composite,
- * or the recall A2 worked to recover is lost again at fusion time).
- *
- * Therefore:
+ * A cognitive hit can surface even when execution looks aligned.
+ * Precision is a measured property of a specific corpus.
  *
  *   composite = max(
  *     v0.1 continuous score,                       // execution-layer drift magnitude
@@ -29,7 +25,7 @@
  *   )
  *
  * When v0.2 fires, composite is lifted to `cognitive_hit_floor` (default 0.85,
- * above the lost threshold 0.75) so the zero-FP strong signal is never drowned.
+ * above the lost threshold 0.75) so the signal remains visible.
  * When v0.2 is silent, composite degrades gracefully to the trustworthy v0.1
  * continuous score. Each layer governs its own failure domain — whoever finds a
  * problem wins. This is the "layered defense" framing from
@@ -97,7 +93,7 @@ export interface CompositeConfig {
    * hit always lands in the high-risk band. Adjusted via STRONG-tier replay.
    */
   cognitive_hit_floor: number
-  /** Composite score at/above which status is 'drifting'. Mirrors v0.1 0.45. */
+  /** Composite score at/above which status is 'drifting'. Mirrors v0.1 0.43. */
   drifting_score_threshold: number
   /** Composite score at/above which status is 'lost'. Mirrors v0.1 0.75. */
   lost_score_threshold: number

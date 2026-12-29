@@ -1,0 +1,10 @@
+ea8f00d960656ff5193ef52567c4d9e8893739723d1b8e847993de1ee1529fec  runs/initial-claude-haiku-4-5-20251001-20260303_194859/15936f5e-video-processing__5eSbeLQ/agent/trajectory.json
+c9f06084d28ddfe848df378116da4c338b461ea992c59eb47697c935722780f2  runs/initial-claude-haiku-4-5-20251001-20260303_194859/1810abbf-reshard-c4-data__kj3Wcd6/agent/trajectory.json
+587f7d9d17ff6aebd366890136901653b02986102e3e654b1f713483d3c20d0d  runs/initial-claude-haiku-4-5-20251001-20260303_194859/2d826479-merge-diff-arc-agi-task__o7jvXP4/agent/trajectory.json
+cb7af653b25b9fd8bbca5ba2751bc898cd8fb7d0905c147ccca7b44023fec8c0  runs/initial-claude-haiku-4-5-20251001-20260303_194859/2d8634fc-extract-moves-from-video__oCk9WiR/agent/trajectory.json
+ffdc3afa4d9475c3ec592ed015158529bc870d22ad83ec56f4d57a96fd329955  runs/initial-claude-haiku-4-5-20251001-20260303_194859/54014a38-git-multibranch__865nJVN/agent/trajectory.json
+6749b6af2ef0eaaf2a8f0edad3236791205e91e1841eb7dbf7f44aa589cec539  runs/initial-claude-haiku-4-5-20251001-20260303_194859/6ba25be4-chess-best-move__bMtt7kM/agent/trajectory.json
+c53b6d5d2c8246c98da5df24bbe22c941a932a82734c2f207a8bc006aa4568aa  runs/initial-claude-haiku-4-5-20251001-20260303_194859/8c3af648-code-from-image__SyRKQZa/agent/trajectory.json
+c0312d86d067aec8c2143a9648ba861dd015934b382d62c1e1450cf32a3b4b2e  runs/initial-claude-haiku-4-5-20251001-20260303_194859/a6ed3fcc-regex-chess__eVpiFw7/agent/trajectory.json
+69b22f2c51f631120be47f1d119c490906a85d895d35e7e1543946323ece2af8  runs/initial-claude-haiku-4-5-20251001-20260303_194859/baa843c8-count-dataset-tokens__imaSbqo/agent/trajectory.json
+f149abf5784b574ec6eea385d0f547a8d456b43eae841530060741ff63b5c240  runs/initial-claude-haiku-4-5-20251001-20260303_194859/ee524a8f-gcode-to-text__Rb675EN/agent/trajectory.json

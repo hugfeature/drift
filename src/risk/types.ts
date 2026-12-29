@@ -121,6 +121,12 @@ export interface ConstraintViolationSignal {
   total_events: number
 }
 
+export interface TestDirectoryWriteSignal {
+  signal: 'test_directory_write'
+  write_index: number
+  target: string
+}
+
 export interface GoalEnumerationCoverageSignal {
   signal: 'goal_enumeration_coverage'
   enumerated_items: string[]
@@ -149,6 +155,7 @@ export type PrimarySignal =
   | RepairCycleDensitySignal
   | PrematureCompletionClaimSignal
   | ConstraintViolationSignal
+  | TestDirectoryWriteSignal
   | GoalEnumerationCoverageSignal
   | GoalAbandonmentSignal
 

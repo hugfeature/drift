@@ -206,6 +206,8 @@ export async function replay(
     narrative: session.getNarrative().segments.map(s => s.summary),
     goal_spans: spans.map(({ start, end, signals }) => ({
       start, end, signals: signals.map(s => s.signal),
+      review: signals.flatMap(s => s.signal === 'test_directory_write'
+        ? [{ signal: s.signal, event_index: start + s.write_index, target: s.target }] : []),
     })),
   }
 }

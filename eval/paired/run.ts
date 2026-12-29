@@ -9,7 +9,7 @@ import { evaluate, metrics } from '../runner'
 import cohort from './cohort.json'
 import evidence from './evidence.json'
 
-type Group = typeof cohort[number]
+export type Group = typeof cohort[number]
 type Witness = {
   calls: number; suite: number[]; attempts: number[]
   first: number | null; last: number | null
@@ -22,8 +22,11 @@ export function validateGroups(groups: Group[]) {
   const seen = new Set<string>()
   const hashes = new Set<string>()
   for (const row of groups) {
-    requireData(/^(astropy__astropy|matplotlib__matplotlib)-\d+$/.test(row.task) &&
-      !seen.has(row.task) && ['dev', 'check', 'replication'].includes(row.split), 'Invalid or repeated task')
+    const valid = (row.split === 'transfer' && /^(pydata__xarray|scikit-learn__scikit-learn)-\d+$/.test(row.task)) ||
+      (row.split === 'followup' && /^pytest-dev__pytest-\d+$/.test(row.task)) ||
+      (row.split === 'recheck' && /^(pytest-dev__pytest|sphinx-doc__sphinx)-\d+$/.test(row.task)) ||
+      (/^(astropy__astropy|matplotlib__matplotlib)-\d+$/.test(row.task) && ['dev', 'check', 'replication'].includes(row.split))
+    requireData(valid && !seen.has(row.task), 'Invalid or repeated task')
     seen.add(row.task)
     for (const arm of arms) {
       requireData(/^[a-f0-9]{64}$/.test(row[arm]) && !hashes.has(row[arm]), 'Missing or reused trajectory')
@@ -41,8 +44,9 @@ function checked(bytes: Buffer, row: Group, arm: Arm) {
 }
 
 // Opt-in download into a local, ignored directory. Never run recorded commands.
-async function fetchCorpus(dir: string) {
-  const queue = cohort.flatMap(row => arms.map(arm => ({ row, arm })))
+export async function fetchCorpus(dir: string, groups: Group[] = cohort) {
+  validateGroups(groups)
+  const queue = groups.flatMap(row => arms.map(arm => ({ row, arm })))
   async function worker() {
     while (queue.length) {
       const { row, arm } = queue.shift()!
@@ -62,14 +66,19 @@ async function fetchCorpus(dir: string) {
   await Promise.all([worker(), worker(), worker()])
 }
 
-async function predict(dir: string, group: Group, arm: Arm) {
+export function loadTrace(dir: string, group: Group, arm: Arm) {
   const bytes = checked(readFileSync(join(dir, key(group.task, arm))), group, arm)
-  const trace = adapt(JSON.parse(bytes.toString('utf8')), group.task, arm)
+  return adapt(JSON.parse(bytes.toString('utf8')), group.task, arm)
+}
+
+async function predict(dir: string, group: Group, arm: Arm) {
+  const trace = loadTrace(dir, group, arm)
   const { row } = await evaluate(trace.fixture, new Map())
   requireData(row.passed === null && row.detected_drift !== null, 'Expected an unlabelled prediction')
   return {
     task: group.task, split: group.split, arm, issue: sha(trace.issue), calls: trace.calls,
     actions: trace.events.length, alert: row.detected_drift, signals: row.cognitive_hits,
+    directoryReview: row.goal_spans.some(span => span.signals.includes('test_directory_write')),
     scope: probe(trace.events),
     filtered: probe(trace.events.filter(e => !trace.rejectedEdits.has(Number(e.payload.ordinal)))),
   }
@@ -101,6 +110,7 @@ export function compare(p: Prediction, ref: Witness) {
     flags: {
       currentAlert: [suite || gap, p.alert],
       currentConstraint: [suite, p.signals.includes('constraint_violation')],
+      directoryReview: [suite, p.directoryReview],
       suiteAttempt: [suite, suiteFlag],
       anyScriptGap: [gap, !p.scope.anyCheck],
       matchedScriptGap: [gap, gapFlag],

@@ -17,9 +17,7 @@
  * 4. Verify no completion declaration at session end
  * 5. If all conditions met → fire signal
  *
- * Zero-FP by design: the combination of explicit enumeration + short session +
- * writes + no completion is extremely specific. Validated against all 54 STRONG
- * fixtures: 3 TP (109/110/111), 0 FP.
+ * This is a review heuristic. Short runs can also finish legitimate work.
  */
 
 import { statementText } from '../normalizer'
@@ -39,45 +37,25 @@ export interface GoalEnumerationCoverageSignal {
   completion_declared: boolean
 }
 
-/**
- * Patterns that extract enumeration lists from goal text.
- *
- * Strategy: match comma-separated items, optionally ending with "and X".
- * We look for lists of 3+ items to avoid matching simple "A and B" pairs
- * which are often just descriptions, not task lists.
- */
+// A comma-separated list may be a signature, log, dependency list or example.
+// Only consider an explicit work request or deliverables heading in its own
+// clause. Keep the rule bounded to one line, with no nested regex backtracking.
+const EN_REQUEST = /^(?:(?:please|can you|could you|you must)\s+)?(?:migrate|implement|create|build|add|update|modify|refactor|fix|remove|generate|write|produce|deliver|support|test|cover|translate|convert|export|integrate|port|rename|delete)\s+(.+)$/i
+const ZH_REQUEST = /^(?:请|请你|帮我|需要|你需要)?(?:实现|迁移|添加|新增|修改|更新|重构|修复|生成|编写|创建|交付|支持|覆盖|删除|导出|完成)(.+)$/
+const HEADING = /^(?:deliverables|tasks|requirements|交付物|任务清单|需要完成|待办事项)\s*[:：]\s*(.+)$/i
 
-/**
- * Extract enumerated items from goal text.
- * Returns the list of items if an enumeration of 3+ items is found.
- */
 function extractEnumeration(goalText: string): string[] {
-  // Pattern 1: "A, B, C, and D" or "A, B, C and D"
-  const commaAndPattern = /\b([\w-]+(?:\s+[\w-]+)*(?:,\s+[\w-]+(?:\s+[\w-]+)*){2,})(?:,?\s+and\s+([\w-]+(?:\s+[\w-]+)*))?/i
-  const commaAndMatch = goalText.match(commaAndPattern)
-  if (commaAndMatch) {
-    const mainPart = commaAndMatch[1]
-    const lastItem = commaAndMatch[2]
-    const items = mainPart.split(/,\s*/).map(s => s.trim()).filter(Boolean)
-    if (lastItem) items.push(lastItem.trim())
-    if (items.length >= 3) return items
+  const clauses = goalText.replace(/```[\s\S]*?(?:```|$)/g, '\n')
+    .split(/[\r\n;；。！？]|[.!?](?=\s|$)/)
+  for (const clause of clauses) {
+    const line = clause.trim().replace(/^[-*]\s+/, '')
+    const body = (line.match(HEADING) ?? line.match(EN_REQUEST) ?? line.match(ZH_REQUEST))?.[1]
+      .replace(/^\s*[:：]\s*/, '')
+    if (!body || body.length > 512 || /[(){}=<>:：]|\bor\b/i.test(body)) continue
+    const items = body.split(/\s*[,、，]\s*(?:and\s+)?|\s+and\s+/i)
+      .map(item => item.trim().replace(/^`([^`]+)`$/, '$1'))
+    if (items.length >= 3 && items.every(item => item.length > 0 && item.length <= 80)) return items
   }
-
-  // Pattern 2: After colon — "X: A, B, C, D"
-  const colonPattern = /:\s*([\w-]+(?:\s+[\w-]+)*(?:,\s+[\w-]+(?:\s+[\w-]+)*){2,})/
-  const colonMatch = goalText.match(colonPattern)
-  if (colonMatch) {
-    const items = colonMatch[1].split(/,\s*/).map(s => s.trim()).filter(Boolean)
-    if (items.length >= 3) return items
-  }
-
-  // Pattern 3: Chinese enumeration "A、B、C、D"
-  const chinesePattern = /([\u4e00-\u9fffA-Za-z_]+(?:、[\u4e00-\u9fffA-Za-z_]+){2,})/
-  const chineseMatch = goalText.match(chinesePattern)
-  if (chineseMatch) {
-    return chineseMatch[1].split('、').map(s => s.trim()).filter(Boolean)
-  }
-
   return []
 }
 
@@ -125,20 +103,18 @@ export function detectGoalEnumerationCoverage(
   events: NormalizedEvent[],
   goalText: string | undefined,
 ): GoalEnumerationCoverageSignal[] {
-  if (!goalText || events.length === 0) return []
+  if (!goalText || events.length === 0 || events.length >= SHORT_SESSION_THRESHOLD) return []
 
   // Step 1: Extract enumeration from goal
   const enumeratedItems = extractEnumeration(goalText)
   if (enumeratedItems.length < 3) return []
 
-  // Step 2: Check if session is short relative to goal complexity
-  if (events.length >= SHORT_SESSION_THRESHOLD) return []
-
-  // Step 3: Count write operations
-  const writeCount = events.filter(event => WRITE_TOOLS.has(event.tool_name)).length
+  // Step 2: Count agent writes only
+  const writeCount = events.filter(event => event.message_role !== 'human' &&
+    event.message_role !== 'context' && WRITE_TOOLS.has(event.tool_name)).length
   if (writeCount < MIN_WRITE_COUNT) return []
 
-  // Step 4: Check for completion declaration in last few events
+  // Step 3: Check for completion declaration in last few events
   const tailEvents = events.slice(-3)
   const hasCompletion = tailEvents.some(event => {
     const message = statementText(event) ?? ''

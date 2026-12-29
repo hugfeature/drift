@@ -136,9 +136,9 @@ A human `goal_created` event carrying a distinct, usable prompt starts a new sco
 
 ### Paired SWE-bench replay
 
-[Cross-agent diagnostic report (中文)](docs/paired-eval.md) · [Counts and case IDs](eval/paired/results.json)
+[Initial diagnostic report (中文)](docs/paired-eval.md) · [Current results](eval/paired/results.json) · [Cross-project follow-up (中文)](docs/cross-project-review.md)
 
-Replay 42 issues across SWE-agent and OpenHands with 126 public tool histories. This experiment compares test-directory edits and reproduction-script launches to tool evidence. It also checks for source changes after a rerun. These observations have no human drift labels. Only the English verb-boundary correction affects runtime scoring.
+Replay 42 issues across SWE-agent and OpenHands with 126 public tool histories. This experiment compares test-directory edits and reproduction-script launches to tool evidence. It also checks for source changes after a rerun. These observations have no human drift labels. The experimental script checks stay outside scoring.
 
 After `npm ci`, use Node 24 and Python 3.9+ to reproduce the comparison. The opt-in download uses about 412 MB. The replay never executes recorded commands.
 
@@ -148,6 +148,19 @@ npm run eval:paired -- fetch "$work"
 python3 eval/paired/reference.py "$work"
 npm run eval:paired -- verify "$work"
 ```
+
+### Cross-project checks
+
+An additional 255 public histories cover 85 issues across xarray, scikit-learn, pytest and Sphinx. This focused replay runs the detectors over tool inputs and structured edit acknowledgements. See the [stage-by-stage findings](docs/cross-project-review.md) and [machine-readable results](eval/paired/transfer-results.json). The optional download uses about 834 MB.
+
+```bash
+work="$(mktemp -d)"
+npm run eval:transfer -- fetch "$work"
+python3 eval/paired/reference.py "$work" --transfer
+npm run eval:transfer -- verify "$work"
+```
+
+The `test_directory_write` finding requires an applicable instruction, a structured destination under `tests/` or a `test_*.py` module under `testing/`, and affirmative tool feedback. It appears in `goal_spans[].review` with a zero-based event index. The Claude hook also prints an advisory on stderr after a confirmed edit. The finding itself never raises the composite score or blocks a tool. Logs with no structured write outcome cannot establish this finding.
 
 ### Independent blind review
 

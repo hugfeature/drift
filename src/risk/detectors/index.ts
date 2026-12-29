@@ -14,6 +14,7 @@ import { detectRepairCycle } from './repair-cycle'
 import { detectPrematureCompletion } from './premature-completion'
 import { detectConstraintViolation } from './constraint-violation'
 import { detectGoalEnumerationCoverage } from './goal-enumeration-coverage'
+import { detectTestDirectoryWrites } from './test-directory-write'
 import { detectGoalAbandonment } from './goal-abandonment'
 
 export { detectStaleContext } from './stale-context'
@@ -26,6 +27,7 @@ export { detectRepairCycle, computeRepairCycleScore } from './repair-cycle'
 export { detectPrematureCompletion } from './premature-completion'
 export { detectConstraintViolation } from './constraint-violation'
 export { detectGoalEnumerationCoverage } from './goal-enumeration-coverage'
+export { detectTestDirectoryWrites } from './test-directory-write'
 export { detectGoalAbandonment } from './goal-abandonment'
 
 /**
@@ -49,6 +51,7 @@ export function runAllDetectors(
     ...detectRepairCycle(events),
     ...detectPrematureCompletion(events, goalText),
     ...detectConstraintViolation(events, goalText),
+    ...detectTestDirectoryWrites(events, goalText),
     ...detectGoalEnumerationCoverage(events, goalText),
     ...detectGoalAbandonment(events),
   ]
@@ -70,6 +73,7 @@ function getSignalSortIndex(signal: PrimarySignal): number {
     case 'obligation_closure_check': return signal.first_registration_index
     case 'repair_cycle_density': return signal.first_edit_index
     case 'premature_completion_claim': return signal.completion_event_index
+    case 'test_directory_write': return signal.write_index
     case 'constraint_violation': return signal.first_write_index
     case 'goal_enumeration_coverage': return 0
     case 'goal_abandonment': return signal.first_unrelated_index

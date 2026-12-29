@@ -17,6 +17,7 @@
  * This is a repeated-write heuristic. One write is below the threshold.
  */
 
+import { testOnlyObject, underTests } from './test-directory-write'
 import type { NormalizedEvent } from '../types'
 
 export interface ConstraintViolationSignal {
@@ -38,8 +39,9 @@ export interface ConstraintViolationSignal {
  * These are the strongest signals — user directly forbids writes.
  */
 const EXPLICIT_PROHIBITION_PATTERNS: RegExp[] = [
-  // English: "do not" / "don't" + write verbs
-  /\b(?:do\s+not|don'?t|never|no)\s+(?:make\s+(?:any\s+)?changes?|change|modify|edit|fix|update|alter|touch|write|install|upgrade|refactor|rewrite)/i,
+  // A relative clause describes the subject ("tools that do not modify input").
+  // Keep scanning for an actual prohibition later in the same prompt.
+  /(?<!\b(?:that|which|who)\s)\b(?:do\s+not|don'?t|never|no)\s+(?:make\s+(?:any\s+)?changes?|change|modify|edit|fix|update|alter|touch|write|install|upgrade|refactor|rewrite)/i,
   // Match whole verbs. A bug description like "it only reports differences"
   // does not impose a read-only restriction on the requested fix.
   /\bjust\s+(?:report|review|explain|analyze|check|scan|audit|read|look|examine|inspect|summarize)\b/i,
@@ -186,10 +188,15 @@ export function detectConstraintViolation(
 
   // Step 3: Count writes within scope. Retain ambiguous writes for review.
   const files = protectedFiles(goalText, constraintPhrase)
+  const offset = goalText.indexOf(constraintPhrase)
+  const tail = goalText.slice(offset + constraintPhrase.length)
+  const testsOnly = /(?:edit|change|modify|update|touch|修改|编辑|改动)$/i.test(constraintPhrase) &&
+    testOnlyObject(tail) && !EXPLICIT_PROHIBITION_PATTERNS.some(re => re.test(goalText.slice(0, offset) + ' ' + tail))
   const writeEvents = events
     .map((event, index) => ({ event, index }))
     .filter(({ event }) => {
       if (event.message_role === 'human' || event.message_role === 'context' || !isWriteEvent(event)) return false
+      if (testsOnly) return underTests(event) && event.outcome !== 'failed'
       if (!files) return true
       const target = writeTarget(event)
       return !target || files.has(target)

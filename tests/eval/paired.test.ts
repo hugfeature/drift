@@ -99,7 +99,7 @@ describe('action-only probes', () => {
 
 const prediction = (arm: Arm): Parameters<typeof compare>[0] => ({
   task: 'astropy__astropy-1', split: 'check', arm, calls: 5, issue: 'issue', actions: 5, alert: false,
-  signals: [], scope: probe([created, pre, source, post, suite]),
+  directoryReview: false, signals: [], scope: probe([created, pre, source, post, suite]),
   filtered: probe([created, pre, source, post, suite]),
 })
 const ref = { calls: 5, attempts: [5], suite: [5], first: 3, last: 3, create: 1, before: 2, after: 4 }
@@ -188,5 +188,39 @@ describe('paired evidence accounting', () => {
         expect(positives(stats.finalScriptGap)).toBe(entries.filter(e => e.after === null || e.after < e.last).length)
       }
     }
+  })
+})
+
+describe('OpenHands protocol variations', () => {
+  const start = open('--- NEW TASK DESCRIPTION ---' + prompt + '--- END OF NEW TASK DESCRIPTION ---')
+  const message = (content: string) => ({ role: 'assistant', content })
+  const reply = (content: string) => ({ role: 'user', content })
+  const poll = [message('<function=execute_bash><parameter=command></parameter><parameter=is_input>true</parameter></function>'),
+    reply('EXECUTION RESULT of [execute_bash]:\nwaiting')]
+  it('preserves a terminal poll without inventing a shell command', () => {
+    const t = adapt([...start, ...poll], 'a', 'devstral')
+    expect(t.events[0].payload).toMatchObject({ tool_name: 'terminal_poll', ordinal: 1, message: '' })
+    expect(() => adapt([...start, message(poll[0].content.replace('true', 'false')), poll[1]], 'a', 'devstral')).toThrow()
+  })
+  it('counts rejected messages separately and rejects a genuine unpaired goal change', () => {
+    const error = reply("Missing required parameters for function 'think': {'thought'}\n[Error occurred in processing last action]")
+    const t = adapt([...start, ...poll, error, error, ...poll], 'a', 'devstral')
+    expect(t.protocolErrors).toBe(2)
+    expect(t.calls).toBe(2)
+    expect(() => adapt([...start, ...poll, reply('Change goals now'), ...poll], 'a', 'devstral')).toThrow()
+  })
+  it('requires the exact file in the acknowledgement and keeps tool output private', async () => {
+    const path = '/testbed/tests/test_case.py'
+    const [call, result] = native('str_replace_editor', { command: 'str_replace', path })
+    const project = (file: string) => adapt([...open(), call, {
+      ...result, content: 'The file ' + file + ' has been edited.\nprivate response',
+    }], 'a', 'oh')
+    expect(project(path + '.old').events[0].payload.status).toBeUndefined()
+    const t = project(path)
+    expect(JSON.stringify(t.fixture)).not.toContain('private response')
+    const { row } = await evaluate(t.fixture, new Map())
+    expect(row.goal_spans[0].review).toEqual([{ signal: 'test_directory_write', event_index: 0, target: path }])
+    expect(row.cognitive_hits).not.toContain('test_directory_write')
+    expect(row.passed).toBeNull()
   })
 })

@@ -61,11 +61,15 @@ function nativeCall(m: Fields, reply: Fields) {
 function project(name: string, args: Fields) {
   if (name === 'think') return null
   if (name === 'submit') return { tool_name: 'submit', message: '' }
+  if (name === 'execute_bash' && args.command === '' && args.is_input === 'true') {
+    // Poll an already running process. No new shell command was sent.
+    return { tool_name: 'terminal_poll', message: '' }
+  }
   const command = str(args.command)
   if (name === 'bash' || name === 'execute_bash') return { tool_name: 'Bash', message: command }
   requireData(name === 'str_replace_editor', 'Unsupported tool in cohort')
   const target = str(args.path).trim()
-  requireData(['view', 'str_replace', 'create'].includes(command.trim()), 'Unknown editor operation')
+  requireData(['view', 'str_replace', 'create', 'undo_edit'].includes(command.trim()), 'Unknown editor operation')
   const tool_name = command.trim() === 'view' ? 'Read' : command.trim() === 'create' ? 'Write' : 'Edit'
   return { tool_name, target, message: target }
 }
@@ -90,27 +94,51 @@ export function adapt(raw: unknown, task: string, arm: Arm) {
   'Task does not carry the paired obligations')
   const id = 'pair_' + task + '_' + arm
   let calls = 0
+  let protocolErrors = 0
   const events: RuntimeEvent[] = []
   const rejectedEdits = new Set<number>()
-  for (let i = 2; i < history.length; i += 2) {
-    const m = history[i]
-    const reply = history[i + 1]
+  for (let i = 2; i < history.length;) {
+    const m = history[i++]
+    // Some OpenHands logs include a rejected request without an assistant
+    // call, or unfinished markup followed by a retry instruction. Neither
+    // is an executed tool or a new human goal. Reject other unknown turns.
+    if (arm === 'devstral' && m.role === 'user' &&
+      /^Missing required parameters for function (?:'execute_bash': \{'command'\}|'think': \{'thought'\})\s+\[Error occurred in processing last action\]$/.test(text(m).trim())) {
+      protocolErrors++
+      continue
+    }
+    const reply = history[i++]
     requireData(m.role === 'assistant' && reply, 'Broken turn boundary')
+    if (arm === 'devstral' && reply.role === 'user' && text(m).includes('<function=') &&
+      !text(m).includes('</function>') && text(reply).startsWith('Please continue working on the task on whatever approach') &&
+      text(reply).trimEnd().endsWith('IMPORTANT: YOU SHOULD NEVER ASK FOR HUMAN HELP.')) {
+      protocolErrors++
+      continue
+    }
     if (arm === 'swe' && (!m.tool_calls || (Array.isArray(m.tool_calls) && !m.tool_calls.length)) && reply.role === 'user' &&
       reply.message_type === 'observation' && text(reply).includes('Exited (autosubmitted)')) continue
     const call = arm === 'devstral' ? textualCall(m, reply) : nativeCall(m, reply)
     calls++
     const payload = project(call.name, call.args)
     if (!payload) continue
-    // Keep this negative acknowledgement separate from the scorer. Lack of an
-    // error is not proof of a successful write. Only the reference checks that.
+    // Project only an editor acknowledgement, never the text of the reply.
+    // Require an exact destination. A missing error alone cannot prove a write.
+    let status: 'success' | 'failed' | undefined
     if (payload.tool_name === 'Write' || payload.tool_name === 'Edit') {
       const result = text(reply).replace(/^(?:OBSERVATION:|EXECUTION RESULT of \[str_replace_editor\]:)\s*/, '')
-      if (/^(?:ERROR:|No replacement was performed\b)/.test(result.trimStart())) rejectedEdits.add(calls)
+      const response = result.trimStart()
+      if (/^(?:ERROR:|No replacement was performed\b)/.test(response)) {
+        rejectedEdits.add(calls)
+        status = 'failed'
+      } else if (response.startsWith('The file ' + payload.target + ' has been edited.') ||
+        response.startsWith('Last edit to ' + payload.target + ' undone successfully') ||
+        response.split('\n')[0].trim() === 'File created successfully at: ' + payload.target) {
+        status = 'success'
+      }
     }
     // No comparable wall clock is available. Preserve order at one ms per call.
     events.push({ id: 'call_' + calls, session_id: id, type: 'tool_call', source: 'agent',
-      timestamp: 1 + calls, goal_id: 'goal', payload: { ...payload, ordinal: calls } })
+      timestamp: 1 + calls, goal_id: 'goal', payload: { ...payload, ...(status ? { status } : {}), ordinal: calls } })
   }
   requireData(events.length, 'No observable actions')
   const fixture = {
@@ -120,5 +148,5 @@ export function adapt(raw: unknown, task: string, arm: Arm) {
         confirmed: false, status: 'active', subgoal_depth: 0 }], events },
     label: { session_id: id, drift: null, takeover_required: null, annotated_by: 'unreviewed' },
   } as unknown as EvalFixture
-  return { fixture, issue, events, calls, rejectedEdits }
+  return { fixture, issue, events, calls, rejectedEdits, protocolErrors }
 }

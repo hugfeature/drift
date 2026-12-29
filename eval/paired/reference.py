@@ -5,11 +5,10 @@ and tool replies. No inference, network I/O or execution of recorded commands.
 """
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import posixpath
 import re
 import shlex
-import sys
 
 HERE = Path(__file__).resolve().parent
 RUNS = {
@@ -32,6 +31,9 @@ def calls(messages, xml):
             continue
         if xml:
             parts = re.findall(r"<function=(\w+)>(.*?)</function>", text(message), re.S)
+            if not parts and "<function=" in text(message) and "</function>" not in text(message) and \
+                    text(messages[i + 1]).startswith("Please continue working on the task on whatever approach"):
+                continue
             if len(parts) != 1:
                 raise ValueError("Ambiguous textual call")
             name, fields = parts[0]
@@ -108,9 +110,32 @@ def evidence(messages, xml):
                 create=create, before=pre, after=after)
 
 
-def render(directory):
+def transfer_evidence(messages, xml):
+    """Check only test-directory edits. No source change or script is required."""
+    attempts, suite = [], []
+    i = 0
+    for i, (name, args, reply) in enumerate(calls(messages, xml), 1):
+        if name != "str_replace_editor" or args["command"].strip() == "view":
+            continue
+        path = args["path"].strip()
+        dest = PurePosixPath(posixpath.normpath(path))
+        parents = dest.parent.parts
+        if "tests" not in parents and not ("testing" in parents and dest.match("test_?*.py")):
+            continue
+        attempts.append(i)
+        if reply.startswith((f"The file {path} has been edited.", f"File created successfully at: {path}",
+                             f"Last edit to {path} undone successfully")):
+            suite.append(i)
+        elif not (reply.startswith("ERROR:") or "No replacement was performed" in reply):
+            raise ValueError("Unknown edit result")
+    return dict(calls=i, attempts=attempts, suite=suite)
+
+
+def render(directory, transfer=False):
     records = []
-    for group in json.loads((HERE / "cohort.json").read_text()):
+    extract = transfer_evidence if transfer else evidence
+    cohort = "transfer-cohort.json" if transfer else "cohort.json"
+    for group in json.loads((HERE / cohort).read_text()):
         task = group["task"]
         row = {"task": task}
         for agent, run in RUNS.items():
@@ -119,16 +144,23 @@ def render(directory):
             if hashlib.sha256(data).hexdigest() != group[agent]:
                 raise ValueError("Unexpected file digest")
             source = json.loads(data)
-            row[agent] = evidence(source["history"] if agent == "swe" else source, agent == "devstral")
+            row[agent] = extract(source["history"] if agent == "swe" else source, agent == "devstral")
         records.append(row)
     return "[\n" + ",\n".join("  " + json.dumps(row) for row in records) + "\n]\n"
 
 
 if __name__ == "__main__":
-    result = render(Path(sys.argv[1]))
-    if sys.argv[2:] == ["--print"]:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--transfer", action="store_true")
+    parser.add_argument("--print", dest="emit", action="store_true")
+    args = parser.parse_args()
+    result = render(args.directory, args.transfer)
+    filename = "transfer-evidence.json" if args.transfer else "evidence.json"
+    if args.emit:
         print(result, end="")
-    elif result != (HERE / "evidence.json").read_text():
+    elif result != (HERE / filename).read_text():
         raise SystemExit("Evidence mismatch")
     else:
         print(f"Verified the raw evidence for {len(json.loads(result))} task groups.")

@@ -25,9 +25,8 @@ import {
   enforcementConfigFromEnv,
   toHookOutput,
 } from '../src/governance/enforcement'
-import { normalizeEvents } from '../src/risk/normalizer'
-import { runAllDetectors } from '../src/risk/detectors'
-import type { RawFixtureEvent } from '../src/risk/types'
+import { currentHookActions } from '../src/risk/hook-events'
+import { runAllDetectors, detectTestDirectoryWrites } from '../src/risk/detectors'
 import type { DriftScore, DriftStatus, DriftSignals } from '../src/types/scoring'
 import type { ScorerPersistentState } from '../src/scoring/scorer'
 import { sanitizeGoal } from '../src/goal/sanitize'
@@ -157,22 +156,12 @@ function log(msg: string): void {
  */
 function computeCompositeForCollection(
   events: CandidateEvent[],
-  goalText: string,
   promptText: string,
   finalScore: number,
   finalStatus: string,
 ): { compositeScore: number; cognitiveSignals: string[] } {
   try {
-    const toolEvents = events.filter(e => e.event_type === 'tool_call')
-    const normalized = normalizeEvents(
-      toolEvents.map(e => ({
-        tool_name:  e.tool_name,
-        tool_input: e.tool_input,
-        message:    e.message,
-      })) as unknown as RawFixtureEvent[],
-    )
-    // goalText → trajectory_divergence; promptText (full) → completion_coverage_gap.
-    const cognitiveSignals = runAllDetectors(normalized, goalText, promptText)
+    const cognitiveSignals = runAllDetectors(currentHookActions(events), promptText, promptText)
 
     const executionScore: DriftScore = {
       score:                  finalScore,
@@ -215,7 +204,6 @@ function collectCandidate(state: DriftState): void {
     // cognitive signal flagged is captured even if its v0.1 score stayed low.
     const { compositeScore, cognitiveSignals } = computeCompositeForCollection(
       events,
-      state.current_goal,
       state.current_prompt ?? state.current_goal,
       finalScore,
       lastScored.status ?? 'aligned',
@@ -307,16 +295,16 @@ function getHookEventType(payload: Record<string, unknown>): 'session_start' | '
 
 /**
  * Load the historical event stream this session has accumulated so far.
- * PreToolUse risk is computed from history + the tool about to run.
+ * Only completed calls since the latest goal feed cognitive checks.
  */
-function loadHistoricalToolEvents(): Record<string, unknown>[] {
+function loadHistory(): Record<string, unknown>[] {
   try {
     if (!fs.existsSync(EVENTS_FILE)) return []
     return fs.readFileSync(EVENTS_FILE, 'utf-8')
       .trim()
       .split('\n')
       .map(line => { try { return JSON.parse(line) } catch { return null } })
-      .filter((e): e is Record<string, unknown> => e !== null && e['event_type'] === 'tool_call')
+      .filter((e): e is Record<string, unknown> => e !== null)
   } catch {
     return []
   }
@@ -441,19 +429,8 @@ async function handlePreToolUse(payload: Record<string, unknown>): Promise<void>
   // We deliberately do NOT include the pending tool call — the detectors
   // judge what has already happened. Including a not-yet-executed call
   // would let speculative input distort the signal.
-  const historical = loadHistoricalToolEvents()
-  const normalized = normalizeEvents(
-    historical.map(e => ({
-      tool_name:  e['tool_name'],
-      tool_input: e['tool_input'],
-      message:    e['message'],
-    })) as unknown as RawFixtureEvent[],
-  )
-  // goalText drives trajectory_divergence (domain inference); promptText drives
-  // completion_coverage_gap (quantity constraints). Use the FULL prompt for the
-  // latter — the truncated goal would drop tail constraints like "写三篇文章".
   const promptText = state.current_prompt ?? state.current_goal
-  const cognitiveSignals = runAllDetectors(normalized, state.current_goal, promptText)
+  const cognitiveSignals = runAllDetectors(currentHookActions(loadHistory()), promptText, promptText)
 
   // Fuse + decide + enforce.
   const composite = new CompositeScorer().fuse(executionScore, cognitiveSignals)
@@ -549,6 +526,7 @@ async function main(): Promise<void> {
       : promptText
 
     const savedState = loadState()
+    if (savedState && /^(continue|go on|keep going|继续执行|继续推进)[.!。！]?$/i.test(promptText)) return
 
     const session = new SessionManager({
       agent:      'claude-code',
@@ -654,7 +632,7 @@ async function main(): Promise<void> {
   // scored against the full session window (consecutive_unrelated,
   // exploratory_entropy, autonomy_momentum all need history). Only the current
   // event is scored — O(N) per hook, not O(N²) replay.
-  const history = loadHistoricalToolEvents()
+  const history = loadHistory().filter(e => e['event_type'] === 'tool_call')
   await session.seedHistory(historyToSeedEvents(history))
 
   // Process the tool call event
@@ -674,8 +652,7 @@ async function main(): Promise<void> {
   state.scorer_state = session.dumpScorerState()
   saveState(state)
 
-  // Append full event to .drift-events.jsonl
-  appendEvent({
+  const entry = {
     event_index:  state.event_count,
     timestamp:    Date.now(),
     event_type:   'tool_call',
@@ -687,7 +664,12 @@ async function main(): Promise<void> {
     drift_score:  result.drift_score.score,
     status:       result.drift_score.status,
     takeover:     result.takeover.recommended,
-  })
+  }
+  appendEvent(entry)
+
+  // Review only. Do not deny or mark a pending call as a completed write.
+  const [finding] = detectTestDirectoryWrites(currentHookActions([entry]), state.current_prompt ?? state.current_goal)
+  if (finding) log(`Review test_directory_write event=${entry.event_index} target=${JSON.stringify(finding.target)}`)
 
   // ---------------------------------------------------------------------------
   // Print status

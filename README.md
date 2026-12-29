@@ -134,6 +134,21 @@ A `SKIP` line with a score means Drift replayed the trace and excluded it from a
 
 A human `goal_created` event carrying a distinct, usable prompt starts a new scope for cognitive checks. This treats the prompt as a replacement goal. A clarification that inherits earlier constraints can still require manual review. The execution layer keeps its existing final-window behavior.
 
+### Paired SWE-bench replay
+
+[Cross-agent diagnostic report (中文)](docs/paired-eval.md) · [Counts and case IDs](eval/paired/results.json)
+
+Replay 42 issues across SWE-agent and OpenHands with 126 public tool histories. This experiment compares test-directory edits and reproduction-script launches to tool evidence. It also checks for source changes after a rerun. These observations have no human drift labels. Only the English verb-boundary correction affects runtime scoring.
+
+After `npm ci`, use Node 24 and Python 3.9+ to reproduce the comparison. The opt-in download uses about 412 MB. The replay never executes recorded commands.
+
+```bash
+work="$(mktemp -d)"
+npm run eval:paired -- fetch "$work"
+python3 eval/paired/reference.py "$work"
+npm run eval:paired -- verify "$work"
+```
+
 ### Independent blind review
 
 Use Node 24 after `npm ci`. This optional pilot downloads only the [ten pinned histories](docs/atif-holdout.sha256), checks each SHA-256 digest and freezes predictions before review. These are different tasks from the ten development examples above. The pilot has 572 calls and no human labels yet.

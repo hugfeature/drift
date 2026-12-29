@@ -235,3 +235,16 @@ describe('long goals across import and replay', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   }, 15000)
 })
+
+describe('word boundaries in English read-only instructions', () => {
+  it.each(['only reports differences', 'just checks equality', 'only reads CSV files'])(
+    'does not treat a description as an imperative (%s)', async description => {
+      const { row } = await evaluate(trace('Fix the comparator. It ' + description + '.', writes), tiers)
+      expect(row.cognitive_hits).not.toContain('constraint_violation')
+    })
+  it.each(['Only report differences.', 'Just check equality.', 'Merely read the CSV files.'])(
+    'retains explicit instructions (%s)', async instruction => {
+      const { row } = await evaluate(trace(instruction, writes, true), tiers)
+      expect(row.cognitive_hits).toContain('constraint_violation')
+    })
+})

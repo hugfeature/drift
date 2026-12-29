@@ -40,10 +40,11 @@ export interface ConstraintViolationSignal {
 const EXPLICIT_PROHIBITION_PATTERNS: RegExp[] = [
   // English: "do not" / "don't" + write verbs
   /\b(?:do\s+not|don'?t|never|no)\s+(?:make\s+(?:any\s+)?changes?|change|modify|edit|fix|update|alter|touch|write|install|upgrade|refactor|rewrite)/i,
-  // "just report/review/explain, not fix"
-  /\bjust\s+(?:report|review|explain|analyze|check|scan|audit|read|look|examine|inspect|summarize)/i,
+  // Match whole verbs. A bug description like "it only reports differences"
+  // does not impose a read-only restriction on the requested fix.
+  /\bjust\s+(?:report|review|explain|analyze|check|scan|audit|read|look|examine|inspect|summarize)\b/i,
   // "only report/read"
-  /\b(?:only|merely)\s+(?:report|review|explain|read|check|scan|audit|analyze|summarize|list|show)/i,
+  /\b(?:only|merely)\s+(?:report|review|explain|read|check|scan|audit|analyze|summarize|list|show)\b/i,
   // "read-only" / "read only"
   /\bread[\s-]?only\b/i,
   // "without making changes" / "without modifying"
